@@ -231,5 +231,77 @@
       "url": "https://www.elal.com",
       "long": false
     }
+  },
+  "2026-12-01": {
+    "פראג": {
+      "price": 1401,
+      "airlines": [
+        "El Al"
+      ],
+      "airport": "PRG",
+      "depart": "2027-07-13",
+      "return": "2027-07-22",
+      "days": 9,
+      "stops": 0,
+      "layover_h": 0,
+      "url": "https://www.elal.com",
+      "long": false
+    },
+    "וינה": {
+      "price": 1352,
+      "airlines": [
+        "Austrian"
+      ],
+      "airport": "VIE",
+      "depart": "2027-08-09",
+      "return": "2027-08-18",
+      "days": 9,
+      "stops": 0,
+      "layover_h": 0,
+      "url": "https://www.austrian.com",
+      "long": false
+    },
+    "ברטיסלבה": {
+      "price": 1002,
+      "airlines": [
+        "Wizz Air"
+      ],
+      "airport": "BTS",
+      "depart": "2027-07-03",
+      "return": "2027-07-17",
+      "days": 14,
+      "stops": 0,
+      "layover_h": 0,
+      "url": "https://www.wizzair.com",
+      "long": false
+    },
+    "טוקיו": {
+      "price": 4895,
+      "airlines": [
+        "Austrian"
+      ],
+      "airport": "NRT",
+      "depart": "2027-08-10",
+      "return": "2027-08-21",
+      "days": 11,
+      "stops": 1,
+      "layover_h": 4.8,
+      "url": "https://www.austrian.com",
+      "long": false
+    },
+    "אתונה": {
+      "price": 826,
+      "airlines": [
+        "El Al"
+      ],
+      "airport": "ATH",
+      "depart": "2027-07-08",
+      "return": "2027-07-20",
+      "days": 12,
+      "stops": 0,
+      "layover_h": 0,
+      "url": "https://www.elal.com",
+      "long": false
+    }
   }
 }
