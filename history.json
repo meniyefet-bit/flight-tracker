@@ -318,5 +318,92 @@
       "url": "https://www.elal.com",
       "long": false
     }
+  },
+  "2026-12-02": {
+    "פראג": {
+      "price": 1387,
+      "airlines": [
+        "El Al"
+      ],
+      "airport": "PRG",
+      "depart": "2027-07-13",
+      "return": "2027-07-22",
+      "days": 9,
+      "stops": 0,
+      "layover_h": 0,
+      "url": "https://www.elal.com",
+      "long": false
+    },
+    "וינה": {
+      "price": 1330,
+      "airlines": [
+        "Austrian"
+      ],
+      "airport": "VIE",
+      "depart": "2027-08-08",
+      "return": "2027-08-20",
+      "days": 12,
+      "stops": 0,
+      "layover_h": 0,
+      "url": "https://www.austrian.com",
+      "long": false
+    },
+    "ברטיסלבה": {
+      "price": 1027,
+      "airlines": [
+        "Wizz Air"
+      ],
+      "airport": "BTS",
+      "depart": "2027-07-03",
+      "return": "2027-07-13",
+      "days": 10,
+      "stops": 0,
+      "layover_h": 0,
+      "url": "https://www.wizzair.com",
+      "long": false
+    },
+    "טוקיו": {
+      "price": 4617,
+      "airlines": [
+        "Austrian"
+      ],
+      "airport": "NRT",
+      "depart": "2027-08-11",
+      "return": "2027-08-22",
+      "days": 11,
+      "stops": 1,
+      "layover_h": 4.8,
+      "url": "https://www.austrian.com",
+      "long": false
+    },
+    "וייטנאם (הו צ'י מין)": {
+      "price": 5076,
+      "airlines": [
+        "flydubai",
+        "Emirates"
+      ],
+      "airport": "SGN",
+      "depart": "2027-07-27",
+      "return": "2027-08-07",
+      "days": 11,
+      "stops": 1,
+      "layover_h": 4.6,
+      "url": "https://www.flydubai.com",
+      "long": false
+    },
+    "אתונה": {
+      "price": 675,
+      "airlines": [
+        "El Al"
+      ],
+      "airport": "ATH",
+      "depart": "2027-07-06",
+      "return": "2027-07-20",
+      "days": 14,
+      "stops": 0,
+      "layover_h": 0,
+      "url": "https://www.elal.com",
+      "long": false
+    }
   }
 }
