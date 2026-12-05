@@ -36,6 +36,7 @@ HELP_TEXT = (
     "/add_airline שם [קישור] - הוספת חברת תעופה\n"
     "/remove_airline שם - הסרת חברה\n"
     "/threshold מספר - סף ירידת מחיר להדגשה באחוזים\n"
+    "/anomaly מספר - סף ירידה (באחוזים, מיום לפני) שנחשבת מחיר חריג ומאומתת מיידית\n"
     "לחיפוש מיידי: GitHub ← Actions ← Daily flight scan ← Run workflow"
 )
 
@@ -129,6 +130,7 @@ def handle_command(cfg, text):
         w = cfg["window"]
         lines.append(f"תאריכים: יציאה מ-{w['depart_from']}, חזרה עד {w['return_by']}, {w['min_days']}-{w['max_days']} ימים")
         lines.append(f"סף הדגשת ירידה: {cfg['drop_threshold_pct']}%")
+        lines.append(f"סף מחיר חריג: {cfg.get('anomaly_drop_pct', 30)}%")
         return "\n".join(lines)
 
     if cmd == "/add_dest":
@@ -186,6 +188,16 @@ def handle_command(cfg, text):
             return "שימוש: /threshold מספר בין 1 ל-99"
         cfg["drop_threshold_pct"] = value
         return f"סף ההדגשה עודכן ל-{value:g}%."
+
+    if cmd == "/anomaly":
+        try:
+            value = float(args[0])
+            if not 0 < value < 100:
+                raise ValueError
+        except (IndexError, ValueError):
+            return "שימוש: /anomaly מספר בין 1 ל-99"
+        cfg["anomaly_drop_pct"] = value
+        return f"סף המחיר החריג עודכן ל-{value:g}%."
 
     return "פקודה לא מוכרת.\n\n" + HELP_TEXT
 
@@ -295,6 +307,22 @@ def search_google(origin, dest, dep, ret, cfg):
     return results
 
 
+def search_google_unfiltered(origin, dest, dep, ret, cfg):
+    return _fetch(cfg, origin, dest, dep, ret, shopping=True)
+
+
+def search_google_plain(origin, dest, dep, ret, cfg):
+    return _fetch(cfg, origin, dest, dep, ret, shopping=False)
+
+
+def _hhmm(sd):
+    try:
+        t = tuple(sd.time) if sd.time else ()
+        return f"{t[0]:02d}:{(t[1] if len(t) > 1 else 0):02d}" if t else ""
+    except Exception:  # noqa: BLE001
+        return ""
+
+
 def parse_offer(flight):
     segs = list(getattr(flight, "flights", []) or [])
     airlines = list(getattr(flight, "airlines", []) or [])
@@ -313,7 +341,8 @@ def parse_offer(flight):
             route.append(f"{s.from_airport.code}-{s.to_airport.code}")
         except Exception:  # noqa: BLE001
             route.append("?")
-    return {"price": price, "airlines": airlines, "stops": len(segs) - 1, "layovers": layovers, "route": route}
+    return {"price": price, "airlines": airlines, "stops": len(segs) - 1, "layovers": layovers, "route": route,
+            "dep_time": _hhmm(segs[0].departure)}
 
 
 def airline_url(offer_airlines, cfg, dest=None):
@@ -387,6 +416,7 @@ def run_scan(cfg, search_fn=search_google, pause=PAUSE_SECONDS, budget=SCAN_BUDG
     active = [d for d in cfg["destinations"] if d.get("active", True)]
     best = {d["name"]: {"short": None, "long": None} for d in active}
     stats = {"queries": 0, "errors": 0, "empty": 0, "stopped": "", "diag": {}}
+    pool_recs = {d["name"]: [] for d in active}
     for d in active:
         stats["diag"][d["name"]] = {"offers": 0, "accepted": 0, "other_airline": 0,
                                     "too_many_stops": 0, "long_layover": 0, "samples": []}
@@ -443,7 +473,11 @@ def run_scan(cfg, search_fn=search_google, pause=PAUSE_SECONDS, budget=SCAN_BUDG
                 "stops": offer["stops"],
                 "layover_h": round(max(known), 1) if known else 0,
                 "url": airline_url(offer["airlines"], cfg, dest),
+                "dep_time": offer.get("dep_time", ""),
+                "route": "/".join(offer["route"]),
+                "long": kind == "long",
             }
+            pool_recs[dest["name"]].append(rec)
             cur = best[dest["name"]][kind]
             if cur is None or rec["price"] < cur["price"]:
                 best[dest["name"]][kind] = rec
@@ -470,7 +504,124 @@ def run_scan(cfg, search_fn=search_google, pause=PAUSE_SECONDS, budget=SCAN_BUDG
                     stats["stopped"] = stats["stopped"] or "time"
                     continue
                 handle(task, flights, status, count=False)
+    stats["market"] = {name: market_summary(recs) for name, recs in pool_recs.items()}
     return best, stats
+
+
+def market_summary(recs):
+    """Median price of all accepted offers + the cheapest few distinct date pairs."""
+    if not recs:
+        return {"n": 0, "median": None, "top": []}
+    prices = sorted(r["price"] for r in recs)
+    median = prices[len(prices) // 2]
+    seen, top = set(), []
+    for r in sorted(recs, key=lambda x: x["price"]):
+        key = (r["depart"], r["return"])
+        if key in seen:
+            continue
+        seen.add(key)
+        top.append(r)
+        if len(top) == 5:
+            break
+    return {"n": len(recs), "median": median, "top": top}
+
+
+# ------------------------------------------------------------ anomalies
+def _compact(r):
+    return {k: r.get(k) for k in ("price", "airlines", "depart", "return", "dep_time", "airport", "route", "days")}
+
+
+def detect_anomaly(name, rec, history, market, cfg, today):
+    """Return a list of Hebrew reason strings (empty = nothing unusual)."""
+    reasons = []
+    drop_pct = cfg.get("anomaly_drop_pct", 30)
+    ratio = cfg.get("anomaly_median_ratio", 0.6)
+    prev_day, prev = previous_entry(history, name, today)
+    if prev and prev.get("price"):
+        drop = (prev["price"] - rec["price"]) / prev["price"] * 100
+        if drop >= drop_pct:
+            reasons.append(f"ירידה של {drop:.0f}% לעומת {fmt_day(prev_day)} ({fmt_price(prev['price'])})")
+    m = market.get(name) or {}
+    if m.get("median") and m.get("n", 0) >= 20 and rec["price"] <= ratio * m["median"]:
+        reasons.append(f"{rec['price'] / m['median'] * 100:.0f}% מהמחיר החציוני של הצעות היום ליעד ({fmt_price(m['median'])})")
+    past = [h[name]["price"] for day, h in history.items() if day < today and name in h and h[name].get("price")]
+    if len(past) >= 3:
+        past.sort()
+        hist_med = past[len(past) // 2]
+        if rec["price"] <= 0.5 * hist_med:
+            reasons.append(f"פחות ממחצית החציון ההיסטורי ({fmt_price(hist_med)})")
+    return reasons
+
+
+def seen_before(history, name, rec, today):
+    """Was (about) the same offer already among yesterday's cheapest? Returns day string or None."""
+    day, prev = previous_entry(history, name, today)
+    if not prev:
+        return None
+    for t in [prev] + list(prev.get("top", [])):
+        if (t.get("depart"), t.get("return")) == (rec["depart"], rec["return"]) and t.get("price") \
+                and abs(t["price"] - rec["price"]) / t["price"] <= 0.05:
+            return day
+    return None
+
+
+def verify_offer(rec, dest, cfg, fns, sleep=8):
+    """Re-ask Google for exactly this trip with several query variants.
+    Returns (hits, tries). A hit = an accepted offer of the same airline within 3% of the price."""
+    hits = tries = 0
+    dep, ret = date.fromisoformat(rec["depart"]), date.fromisoformat(rec["return"])
+    for i, fn in enumerate(fns):
+        if i:
+            time.sleep(sleep)
+        tries += 1
+        try:
+            flights = fn(cfg["origin"], rec["airport"], dep, ret, cfg)
+        except Exception:  # noqa: BLE001
+            continue
+        for f in flights or []:
+            offer = parse_offer(f)
+            if not offer or not classify(offer, dest, cfg):
+                continue
+            if set(offer["airlines"]) & set(rec["airlines"]) and abs(offer["price"] - rec["price"]) / rec["price"] <= 0.03:
+                hits += 1
+                break
+    return hits, tries
+
+
+def annotate_anomalies(entries, history, stats, cfg, today, fns=None, sleep=8):
+    """Flag unusual headline prices, verify them immediately, and keep the baseline honest:
+    an unreproducible price is shown as an observation, the stable next-best becomes the headline."""
+    fns = fns or [search_google, search_google_unfiltered, search_google_plain]
+    market = stats.get("market", {})
+    dests = {d["name"]: d for d in cfg["destinations"]}
+    out = {}
+    for name, (rec, alt) in entries.items():
+        reasons = detect_anomaly(name, rec, history, market, cfg, today)
+        if not reasons:
+            out[name] = (rec, alt)
+            continue
+        hits, tries = verify_offer(rec, dests[name], cfg, fns, sleep) if name in dests else (0, 0)
+        info = {"reasons": reasons, "hits": hits, "tries": tries, "seen": seen_before(history, name, rec, today),
+                "observed": _compact(rec)}
+        if hits > 0:
+            out[name] = (dict(rec, anomaly=dict(info, verified=True)), alt)
+            continue
+        ratio = cfg.get("anomaly_median_ratio", 0.6)
+        med = (market.get(name) or {}).get("median")
+        stable = None
+        for cand in (market.get(name) or {}).get("top", []):
+            if (cand["depart"], cand["return"]) == (rec["depart"], rec["return"]):
+                continue
+            if med and cand["price"] < ratio * med:
+                continue
+            stable = cand
+            break
+        info["verified"] = False
+        if stable:
+            out[name] = (dict(stable, long=stable.get("long", False), anomaly=dict(info, observed_rec=_compact(rec))), alt)
+        else:
+            out[name] = (dict(rec, anomaly=info), alt)
+    return out
 
 
 # ---------------------------------------------------------------- report
@@ -523,6 +674,34 @@ def offer_lines(rec, cfg):
     return lines
 
 
+def _trip_text(o):
+    return (f"{' + '.join(o['airlines'])}, {fmt_day(o['depart'])}←{fmt_day(o['return'])}"
+            + (f", המראה {fmt_day(o['depart'])} {o['dep_time']}" if o.get("dep_time") else "")
+            + (f", {o['route']}" if o.get("route") else ""))
+
+
+def anomaly_lines(rec, cfg):
+    an = rec.get("anomaly")
+    if not an:
+        return []
+    obs = an["observed"]
+    out = []
+    if an.get("verified"):
+        out.append("🚨 מחיר חריג: " + "; ".join(an["reasons"]))
+        out.append(f"אימות מיידי: ✅ נשחזר {an['hits']} מתוך {an['tries']}")
+        if an.get("seen"):
+            out.append(f"נראה גם ב-{fmt_day(an['seen'])}")
+        out.append("פרטים לבדיקה: " + _trip_text(obs))
+    else:
+        out.append(f"🚨 נצפה מחיר חריג: {fmt_price(obs['price'])} ({_trip_text(obs)})")
+        out.append("; ".join(an["reasons"]))
+        out.append(f"❓ לא נשחזר באימות ({an['hits']} מתוך {an['tries']}), ייתכן שגיאה או מבצע שנעלם. המחיר למעלה הוא היציב הבא.")
+        if an.get("seen"):
+            out.append(f"נראה גם ב-{fmt_day(an['seen'])}")
+        out.append("🔎 בדיקה: " + google_link(obs, cfg))
+    return ["   " + x for x in out]
+
+
 def build_report(cfg, today, entries, history, stats):
     d = date.fromisoformat(today)
     lines = [f"✈️ מעקב טיסות · {d.day:02d}.{d.month:02d}.{d.year}", "מחיר לנוסע אחד, הלוך חזור, ללא מזוודה", ""]
@@ -550,6 +729,7 @@ def build_report(cfg, today, entries, history, stats):
                 lines.append("   🏆 המחיר הנמוך ביותר מאז תחילת המעקב")
         else:
             lines.append("   יום ראשון במעקב")
+        lines.extend(anomaly_lines(rec, cfg))
         if rec.get("url"):
             lines.append(f"   🔗 אתר החברה: {rec['url']}")
         lines.append(f"   🔎 המוכרים בגוגל טיסות: {google_link(rec, cfg)}")
@@ -592,14 +772,34 @@ def main():
     save_json(STATE_PATH, state)
 
     best, stats = run_scan(cfg)
-    print("SCAN STATS:", json.dumps(stats, ensure_ascii=False))
-    entries = pick_entries(best, cfg)
+    market = stats.get("market", {})
+    printable = {k: v for k, v in stats.items() if k != "market"}
+    print("SCAN STATS:", json.dumps(printable, ensure_ascii=False))
     today = datetime.now(IL).date().isoformat()
+    entries = pick_entries(best, cfg)
+    entries = annotate_anomalies(entries, history, stats, cfg, today)
+    anomalies = {n: r["anomaly"] for n, (r, _a) in entries.items() if r.get("anomaly")}
+    print("ANOMALIES:", json.dumps(anomalies, ensure_ascii=False))
     message = build_report(cfg, today, entries, history, stats)
 
     if not stats.get("stopped"):  # a partial scan must not become tomorrow's baseline
-        history[today] = {name: rec for name, (rec, _alt) in entries.items()}
+        day = {}
+        for name, (rec, _alt) in entries.items():
+            keep = {k: v for k, v in rec.items() if k != "anomaly"}
+            keep["top"] = [_compact(t) for t in (market.get(name) or {}).get("top", [])[:3]]
+            if rec.get("anomaly") and not rec["anomaly"].get("verified"):
+                keep["anomaly_seen"] = rec["anomaly"]["observed"]
+            day[name] = keep
+        history[today] = day
         save_json(HISTORY_PATH, history)
+
+    # a verified anomaly is time-sensitive: tell right away (scheduled runs only; manual runs send at once anyway)
+    if os.environ.get("GITHUB_EVENT_NAME") == "schedule":
+        for name, (rec, _alt) in entries.items():
+            an = rec.get("anomaly")
+            if an and an.get("verified"):
+                tg_send(f"🚨 מחיר חריג מאומת · {name} · {fmt_price(rec['price'])}\n" + "\n".join(anomaly_lines(rec, cfg)) +
+                        f"\n🔎 {google_link(rec, cfg)}")
 
     wait_for_send_time()
     tg_send(message)
