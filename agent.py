@@ -20,7 +20,7 @@ STATE_PATH = "state.json"
 
 IL = ZoneInfo("Asia/Jerusalem")
 SEND_HOUR = 20                  # scheduled runs wait until 20:00 Israel time
-MAX_WAIT_SECONDS = 100 * 60
+PENDING_PATH = "pending.json"      # report waiting for the 20:00 send workflow
 SCAN_BUDGET_SECONDS = 240 * 60
 PAUSE_SECONDS = 0.5
 WORKERS = 4
@@ -749,15 +749,28 @@ def build_report(cfg, today, entries, history, stats):
 
 
 # ------------------------------------------------------------------ main
-def wait_for_send_time():
-    if os.environ.get("GITHUB_EVENT_NAME") != "schedule":
+def deliver_report(message, today):
+    """Scheduled scans finish mid-afternoon: park the report; the separate 'send' workflow
+    delivers it at 20:00 Israel time. Manual runs, or scans that end after 20:00, send at once."""
+    if os.environ.get("GITHUB_EVENT_NAME") == "schedule" and datetime.now(IL).hour < SEND_HOUR:
+        save_json(PENDING_PATH, {"date": today, "message": message, "sent": False})
+        print("Report saved; the send workflow delivers it at 20:00 Israel time.", flush=True)
         return
-    now = datetime.now(IL)
-    target = now.replace(hour=SEND_HOUR, minute=0, second=0, microsecond=0)
-    wait = (target - now).total_seconds()
-    if 0 < wait <= MAX_WAIT_SECONDS:
-        print(f"Waiting {int(wait)}s until {SEND_HOUR}:00 Israel time", flush=True)
-        time.sleep(wait)
+    tg_send(message)
+
+
+def send_pending():
+    today = datetime.now(IL).date().isoformat()
+    pending = load_json(PENDING_PATH, None)
+    if not pending or pending.get("sent") or pending.get("date") != today:
+        print("Nothing to send now.", flush=True)
+        return
+    if datetime.now(IL).hour < SEND_HOUR:
+        print("Too early, waiting for the next trigger.", flush=True)
+        return
+    tg_send(pending["message"])
+    pending["sent"] = True
+    save_json(PENDING_PATH, pending)
 
 
 def main():
@@ -801,9 +814,13 @@ def main():
                 tg_send(f"🚨 מחיר חריג מאומת · {name} · {fmt_price(rec['price'])}\n" + "\n".join(anomaly_lines(rec, cfg)) +
                         f"\n🔎 {google_link(rec, cfg)}")
 
-    wait_for_send_time()
-    tg_send(message)
+    deliver_report(message, today)
 
 
 if __name__ == "__main__":
-    main()
+    import sys
+
+    if len(sys.argv) > 1 and sys.argv[1] == "send":
+        send_pending()
+    else:
+        main()
