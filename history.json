@@ -2500,5 +2500,277 @@
         "days": 14
       }
     }
+  },
+  "2026-12-12": {
+    "פראג": {
+      "price": 1538,
+      "airlines": [
+        "El Al"
+      ],
+      "airport": "PRG",
+      "depart": "2027-07-01",
+      "return": "2027-07-14",
+      "days": 13,
+      "stops": 0,
+      "layover_h": 0,
+      "url": "https://www.elal.com",
+      "dep_time": "04:55",
+      "route": "TLV-PRG",
+      "long": false,
+      "top": [
+        {
+          "price": 1538,
+          "airlines": [
+            "El Al"
+          ],
+          "depart": "2027-07-01",
+          "return": "2027-07-14",
+          "dep_time": "04:55",
+          "airport": "PRG",
+          "route": "TLV-PRG",
+          "days": 13
+        },
+        {
+          "price": 1569,
+          "airlines": [
+            "El Al"
+          ],
+          "depart": "2027-07-01",
+          "return": "2027-07-10",
+          "dep_time": "04:55",
+          "airport": "PRG",
+          "route": "TLV-PRG",
+          "days": 9
+        },
+        {
+          "price": 1569,
+          "airlines": [
+            "El Al"
+          ],
+          "depart": "2027-07-01",
+          "return": "2027-07-11",
+          "dep_time": "04:55",
+          "airport": "PRG",
+          "route": "TLV-PRG",
+          "days": 10
+        }
+      ]
+    },
+    "וינה": {
+      "price": 1430,
+      "airlines": [
+        "Austrian"
+      ],
+      "airport": "VIE",
+      "depart": "2027-07-01",
+      "return": "2027-07-11",
+      "days": 10,
+      "stops": 0,
+      "layover_h": 0,
+      "url": "https://www.austrian.com",
+      "dep_time": "18:40",
+      "route": "TLV-VIE",
+      "long": false,
+      "top": [
+        {
+          "price": 1430,
+          "airlines": [
+            "Austrian"
+          ],
+          "depart": "2027-07-01",
+          "return": "2027-07-11",
+          "dep_time": "18:40",
+          "airport": "VIE",
+          "route": "TLV-VIE",
+          "days": 10
+        },
+        {
+          "price": 1430,
+          "airlines": [
+            "Austrian"
+          ],
+          "depart": "2027-07-01",
+          "return": "2027-07-13",
+          "dep_time": "18:40",
+          "airport": "VIE",
+          "route": "TLV-VIE",
+          "days": 12
+        },
+        {
+          "price": 1456,
+          "airlines": [
+            "Austrian"
+          ],
+          "depart": "2027-07-01",
+          "return": "2027-07-10",
+          "dep_time": "18:40",
+          "airport": "VIE",
+          "route": "TLV-VIE",
+          "days": 9
+        }
+      ]
+    },
+    "ברטיסלבה": {
+      "price": 1219,
+      "airlines": [
+        "Wizz Air"
+      ],
+      "airport": "BTS",
+      "depart": "2027-07-01",
+      "return": "2027-07-10",
+      "days": 9,
+      "stops": 0,
+      "layover_h": 0,
+      "url": "https://www.wizzair.com",
+      "dep_time": "22:40",
+      "route": "TLV-BTS",
+      "long": false,
+      "top": [
+        {
+          "price": 1219,
+          "airlines": [
+            "Wizz Air"
+          ],
+          "depart": "2027-07-01",
+          "return": "2027-07-10",
+          "dep_time": "22:40",
+          "airport": "BTS",
+          "route": "TLV-BTS",
+          "days": 9
+        },
+        {
+          "price": 1219,
+          "airlines": [
+            "Wizz Air"
+          ],
+          "depart": "2027-07-01",
+          "return": "2027-07-13",
+          "dep_time": "22:40",
+          "airport": "BTS",
+          "route": "TLV-BTS",
+          "days": 12
+        },
+        {
+          "price": 1255,
+          "airlines": [
+            "Wizz Air"
+          ],
+          "depart": "2027-07-01",
+          "return": "2027-07-11",
+          "dep_time": "22:40",
+          "airport": "BTS",
+          "route": "TLV-BTS",
+          "days": 10
+        }
+      ]
+    },
+    "טוקיו": {
+      "price": 5492,
+      "airlines": [
+        "Austrian"
+      ],
+      "airport": "NRT",
+      "depart": "2027-07-01",
+      "return": "2027-07-10",
+      "days": 9,
+      "stops": 1,
+      "layover_h": 4.8,
+      "url": "https://www.austrian.com",
+      "dep_time": "06:00",
+      "route": "TLV-VIE/VIE-NRT",
+      "long": false,
+      "top": [
+        {
+          "price": 5492,
+          "airlines": [
+            "Austrian"
+          ],
+          "depart": "2027-07-01",
+          "return": "2027-07-10",
+          "dep_time": "06:00",
+          "airport": "NRT",
+          "route": "TLV-VIE/VIE-NRT",
+          "days": 9
+        },
+        {
+          "price": 5492,
+          "airlines": [
+            "Austrian"
+          ],
+          "depart": "2027-07-01",
+          "return": "2027-07-11",
+          "dep_time": "06:00",
+          "airport": "NRT",
+          "route": "TLV-VIE/VIE-NRT",
+          "days": 10
+        },
+        {
+          "price": 5492,
+          "airlines": [
+            "Austrian"
+          ],
+          "depart": "2027-07-01",
+          "return": "2027-07-12",
+          "dep_time": "06:00",
+          "airport": "NRT",
+          "route": "TLV-VIE/VIE-NRT",
+          "days": 11
+        }
+      ]
+    },
+    "אתונה": {
+      "price": 1034,
+      "airlines": [
+        "El Al"
+      ],
+      "airport": "ATH",
+      "depart": "2027-07-01",
+      "return": "2027-07-13",
+      "days": 12,
+      "stops": 0,
+      "layover_h": 0,
+      "url": "https://www.elal.com",
+      "dep_time": "19:25",
+      "route": "TLV-ATH",
+      "long": false,
+      "top": [
+        {
+          "price": 1034,
+          "airlines": [
+            "El Al"
+          ],
+          "depart": "2027-07-01",
+          "return": "2027-07-13",
+          "dep_time": "19:25",
+          "airport": "ATH",
+          "route": "TLV-ATH",
+          "days": 12
+        },
+        {
+          "price": 1051,
+          "airlines": [
+            "El Al"
+          ],
+          "depart": "2027-07-01",
+          "return": "2027-07-12",
+          "dep_time": "19:25",
+          "airport": "ATH",
+          "route": "TLV-ATH",
+          "days": 11
+        },
+        {
+          "price": 1077,
+          "airlines": [
+            "El Al"
+          ],
+          "depart": "2027-07-01",
+          "return": "2027-07-11",
+          "dep_time": "19:25",
+          "airport": "ATH",
+          "route": "TLV-ATH",
+          "days": 10
+        }
+      ]
+    }
   }
 }
