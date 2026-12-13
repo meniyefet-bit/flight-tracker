@@ -283,28 +283,12 @@ def _fetch(cfg, origin, dest, dep, ret, airlines=None, max_stops=None, shopping=
 
 
 def search_google(origin, dest, dep, ret, cfg):
-    """Two complementary queries, merged: (1) filtered to our airlines and stop limit
-    (Google then returns them even when they are not among its default top results),
-    (2) unfiltered 'cheapest first' list. Raises only if both fail."""
+    """Discovery query, restricted to the configured airlines (Google applies the filter to the whole
+    round trip). The unfiltered 'cheapest' list is NOT used for prices: its outbound airline can be paired
+    with a different airline on the return. Every candidate is confirmed later by confirm_same_airline."""
     d = _dest_for(dest, cfg)
     iata = [a["iata"] for a in (airlines_for(d, cfg) if d else cfg["airlines"]) if a.get("iata")]
-    results, last_exc, ok = [], None, False
-    attempts = []
-    if iata:
-        attempts.append(dict(airlines=iata, max_stops=_max_stops_for(dest, cfg), shopping=True))
-    attempts.append(dict(shopping=True))
-    for kw in attempts:
-        try:
-            results += _fetch(cfg, origin, dest, dep, ret, **kw)
-            ok = True
-        except Exception as exc:  # noqa: BLE001
-            last_exc = exc
-            if kw.get("airlines") and type(exc).__name__ == "TypeError":
-                # filter not accepted by this library version -> keep going unfiltered
-                pass
-    if not ok and last_exc:
-        raise last_exc
-    return results
+    return _fetch(cfg, origin, dest, dep, ret, airlines=iata or None, max_stops=_max_stops_for(dest, cfg), shopping=True)
 
 
 def search_google_unfiltered(origin, dest, dep, ret, cfg):
@@ -358,6 +342,8 @@ def classify(offer, dest, cfg):
     if offer["stops"] > dest["max_stops"]:
         return None
     names = [n.lower() for n in offer["airlines"]]
+    if cfg.get("strict_same_airline", True) and len(set(offer["airlines"])) > 1:
+        return None  # itinerary mixes carriers: cannot be the same airline both ways
     if not any(m in n for a in airlines_for(dest, cfg) for m in a["match"] for n in names):
         return None
     known = [x for x in offer["layovers"] if x is not None]
@@ -403,13 +389,18 @@ def combos(cfg):
 def _why_rejected(offer, dest, cfg):
     if offer["stops"] > dest["max_stops"]:
         return "too_many_stops"
+    if cfg.get("strict_same_airline", True) and len(set(offer["airlines"])) > 1:
+        return "mixed_carrier"
     names = [n.lower() for n in offer["airlines"]]
     if not any(m in n for a in airlines_for(dest, cfg) for m in a["match"] for n in names):
         return "other_airline"
     return "long_layover"
 
 
-def run_scan(cfg, search_fn=search_google, pause=PAUSE_SECONDS, budget=SCAN_BUDGET_SECONDS, workers=WORKERS):
+_AUTO = object()
+
+
+def run_scan(cfg, search_fn=search_google, pause=PAUSE_SECONDS, budget=SCAN_BUDGET_SECONDS, workers=WORKERS, confirm_fn=_AUTO):
     from concurrent.futures import ThreadPoolExecutor
 
     started = time.time()
@@ -419,7 +410,7 @@ def run_scan(cfg, search_fn=search_google, pause=PAUSE_SECONDS, budget=SCAN_BUDG
     pool_recs = {d["name"]: [] for d in active}
     for d in active:
         stats["diag"][d["name"]] = {"offers": 0, "accepted": 0, "other_airline": 0,
-                                    "too_many_stops": 0, "long_layover": 0, "samples": []}
+                                    "too_many_stops": 0, "long_layover": 0, "mixed_carrier": 0, "samples": []}
     tasks = [(dep, ret, stay, dest, code)
              for dep, ret, stay in combos(cfg)
              for dest in active for code in dest["airports"]]
@@ -505,7 +496,90 @@ def run_scan(cfg, search_fn=search_google, pause=PAUSE_SECONDS, budget=SCAN_BUDG
                     continue
                 handle(task, flights, status, count=False)
     stats["market"] = {name: market_summary(recs) for name, recs in pool_recs.items()}
+    if confirm_fn is _AUTO:
+        confirm_fn = confirm_same_airline if search_fn is search_google else None
+    if confirm_fn is not None:
+        verified = verify_candidates(pool_recs, active, cfg, confirm_fn, best, stats, started, budget, pause)
+        for name, recs in verified.items():
+            stats["market"][name]["top"] = market_summary(recs)["top"]
     return best, stats
+
+
+def airline_code(name, dest, cfg):
+    for a in airlines_for(dest, cfg):
+        if any(m in name.lower() for m in a["match"]):
+            return a.get("iata")
+    return None
+
+
+def confirm_same_airline(rec, dest, cfg, fetch=None, shopping=True):
+    """Ask Google for exactly this trip restricted to ONE airline (whole round trip). Returns the real
+    same-airline price of the same outbound flight, or None when it cannot be confirmed."""
+    names = set(rec["airlines"])
+    if len(names) != 1:
+        return None
+    code = airline_code(next(iter(names)), dest, cfg)
+    if not code:
+        return None
+    dep, ret = date.fromisoformat(rec["depart"]), date.fromisoformat(rec["return"])
+    if fetch is None:
+        def fetch(origin, airport, d, r, c):
+            return _fetch(c, origin, airport, d, r, airlines=[code], max_stops=dest["max_stops"], shopping=shopping)
+    flights, _status = query_with_retry(fetch, cfg["origin"], rec["airport"], dep, ret, cfg)
+    best = None
+    for f in flights or []:
+        offer = parse_offer(f)
+        if not offer or set(offer["airlines"]) != names or not classify(offer, dest, cfg):
+            continue
+        if offer["stops"] != rec["stops"]:
+            continue
+        if rec.get("dep_time") and offer.get("dep_time") and offer["dep_time"] != rec["dep_time"]:
+            continue
+        if best is None or offer["price"] < best:
+            best = offer["price"]
+    return best
+
+
+MAX_VERIFY = 25  # per destination and kind
+
+
+def verify_candidates(pool_recs, active, cfg, confirm, best, stats, started, budget, pause):
+    """Replace discovery prices by confirmed same-airline prices (cheapest first, stop once the next
+    candidate cannot beat the best confirmed one: a confirmed price is never lower than discovery)."""
+    stats["verify"] = {"queries": 0, "confirmed": 0, "rejected": 0}
+    verified = {}
+    for dest in active:
+        name = dest["name"]
+        verified[name] = []
+        for kind in ("short", "long"):
+            cands = sorted((r for r in pool_recs[name] if bool(r.get("long")) == (kind == "long")), key=lambda r: r["price"])
+            best_p, seen, n = None, set(), 0
+            best[name][kind] = None
+            for r in cands:
+                if best_p is not None and r["price"] >= best_p:
+                    break
+                key = (r["depart"], r["return"], tuple(r["airlines"]), r.get("dep_time"))
+                if key in seen:
+                    continue
+                seen.add(key)
+                if n >= MAX_VERIFY or time.time() - started > budget:
+                    if time.time() - started > budget:
+                        stats["stopped"] = stats["stopped"] or "time"
+                    break
+                n += 1
+                stats["verify"]["queries"] += 1
+                price = confirm(r, dest, cfg)
+                time.sleep(pause)
+                if price is None:
+                    stats["verify"]["rejected"] += 1
+                    continue
+                stats["verify"]["confirmed"] += 1
+                v = dict(r, price=price, orig_price=r["price"], same_airline=True)
+                verified[name].append(v)
+                if best_p is None or price < best_p:
+                    best_p = price
+                    best[name][kind] = v
+    return verified
 
 
 def market_summary(recs):
@@ -582,16 +656,27 @@ def verify_offer(rec, dest, cfg, fns, sleep=8):
             offer = parse_offer(f)
             if not offer or not classify(offer, dest, cfg):
                 continue
-            if set(offer["airlines"]) & set(rec["airlines"]) and abs(offer["price"] - rec["price"]) / rec["price"] <= 0.03:
+            if set(offer["airlines"]) == set(rec["airlines"]) and abs(offer["price"] - rec["price"]) / rec["price"] <= 0.03:
                 hits += 1
                 break
     return hits, tries
 
 
+def _single_airline_fns(rec, dest, cfg):
+    names = set(rec["airlines"])
+    code = airline_code(next(iter(names)), dest, cfg) if dest and len(names) == 1 else None
+    if not code:
+        return []
+
+    def make(shopping):
+        return lambda o, ap, d, r, c: _fetch(c, o, ap, d, r, airlines=[code], max_stops=dest["max_stops"], shopping=shopping)
+
+    return [make(True), make(False), make(True)]
+
+
 def annotate_anomalies(entries, history, stats, cfg, today, fns=None, sleep=8):
     """Flag unusual headline prices, verify them immediately, and keep the baseline honest:
     an unreproducible price is shown as an observation, the stable next-best becomes the headline."""
-    fns = fns or [search_google, search_google_unfiltered, search_google_plain]
     market = stats.get("market", {})
     dests = {d["name"]: d for d in cfg["destinations"]}
     out = {}
@@ -600,7 +685,8 @@ def annotate_anomalies(entries, history, stats, cfg, today, fns=None, sleep=8):
         if not reasons:
             out[name] = (rec, alt)
             continue
-        hits, tries = verify_offer(rec, dests[name], cfg, fns, sleep) if name in dests else (0, 0)
+        rec_fns = fns if fns is not None else _single_airline_fns(rec, dests.get(name), cfg)
+        hits, tries = verify_offer(rec, dests[name], cfg, rec_fns, sleep) if name in dests else (0, 0)
         info = {"reasons": reasons, "hits": hits, "tries": tries, "seen": seen_before(history, name, rec, today),
                 "observed": _compact(rec)}
         if hits > 0:
@@ -670,7 +756,7 @@ def google_link(rec, cfg):
 
 def offer_lines(rec, cfg):
     airlines = " + ".join(rec["airlines"])
-    lines = [f"{airlines} · {stops_text(rec)}", f"{fmt_day(rec['depart'])} ← {fmt_day(rec['return'])} ({rec['days']} ימים) · {rec['airport']}"]
+    lines = [f"{airlines} · {stops_text(rec)}" + (" · ✅ הלוך וחזור באותה חברה" if rec.get("same_airline") else ""), f"{fmt_day(rec['depart'])} ← {fmt_day(rec['return'])} ({rec['days']} ימים) · {rec['airport']}"]
     return lines
 
 
