@@ -1,1 +1,176 @@
-{}
+{
+  "2026-12-14": {
+    "פראג": {
+      "price": 1402,
+      "airlines": [
+        "El Al"
+      ],
+      "airport": "PRG",
+      "depart": "2027-07-13",
+      "return": "2027-07-22",
+      "days": 9,
+      "stops": 0,
+      "layover_h": 0,
+      "url": "https://www.elal.com",
+      "dep_time": "17:55",
+      "route": "TLV-PRG",
+      "long": false,
+      "orig_price": 1399,
+      "same_airline": true,
+      "top": [
+        {
+          "price": 1402,
+          "airlines": [
+            "El Al"
+          ],
+          "depart": "2027-07-13",
+          "return": "2027-07-22",
+          "dep_time": "17:55",
+          "airport": "PRG",
+          "route": "TLV-PRG",
+          "days": 9
+        }
+      ]
+    },
+    "וינה": {
+      "price": 1345,
+      "airlines": [
+        "Austrian"
+      ],
+      "airport": "VIE",
+      "depart": "2027-08-08",
+      "return": "2027-08-20",
+      "days": 12,
+      "stops": 0,
+      "layover_h": 0,
+      "url": "https://www.austrian.com",
+      "dep_time": "18:40",
+      "route": "TLV-VIE",
+      "long": false,
+      "orig_price": 1345,
+      "same_airline": true,
+      "top": [
+        {
+          "price": 1345,
+          "airlines": [
+            "Austrian"
+          ],
+          "depart": "2027-08-08",
+          "return": "2027-08-20",
+          "dep_time": "18:40",
+          "airport": "VIE",
+          "route": "TLV-VIE",
+          "days": 12
+        }
+      ]
+    },
+    "ברטיסלבה": {
+      "price": 1036,
+      "airlines": [
+        "Wizz Air"
+      ],
+      "airport": "BTS",
+      "depart": "2027-07-03",
+      "return": "2027-07-13",
+      "days": 10,
+      "stops": 0,
+      "layover_h": 0,
+      "url": "https://www.wizzair.com",
+      "dep_time": "22:40",
+      "route": "TLV-BTS",
+      "long": false,
+      "orig_price": 1035,
+      "same_airline": true,
+      "top": [
+        {
+          "price": 1036,
+          "airlines": [
+            "Wizz Air"
+          ],
+          "depart": "2027-07-03",
+          "return": "2027-07-13",
+          "dep_time": "22:40",
+          "airport": "BTS",
+          "route": "TLV-BTS",
+          "days": 10
+        }
+      ]
+    },
+    "טוקיו": {
+      "price": 4398,
+      "airlines": [
+        "Etihad"
+      ],
+      "airport": "NRT",
+      "depart": "2027-08-16",
+      "return": "2027-08-25",
+      "days": 9,
+      "stops": 1,
+      "layover_h": 2.0,
+      "url": "https://www.etihad.com",
+      "dep_time": "15:10",
+      "route": "TLV-AUH/AUH-NRT",
+      "long": false,
+      "orig_price": 4398,
+      "same_airline": true,
+      "top": [
+        {
+          "price": 4072,
+          "airlines": [
+            "Etihad"
+          ],
+          "depart": "2027-08-16",
+          "return": "2027-08-25",
+          "dep_time": "07:45",
+          "airport": "NRT",
+          "route": "TLV-AUH/AUH-NRT",
+          "days": 9
+        }
+      ]
+    },
+    "אתונה": {
+      "price": 695,
+      "airlines": [
+        "El Al"
+      ],
+      "airport": "ATH",
+      "depart": "2027-07-06",
+      "return": "2027-07-18",
+      "days": 12,
+      "stops": 0,
+      "layover_h": 0,
+      "url": "https://www.elal.com",
+      "dep_time": "19:25",
+      "route": "TLV-ATH",
+      "long": false,
+      "orig_price": 693,
+      "same_airline": true,
+      "top": [
+        {
+          "price": 695,
+          "airlines": [
+            "El Al"
+          ],
+          "depart": "2027-07-06",
+          "return": "2027-07-18",
+          "dep_time": "19:25",
+          "airport": "ATH",
+          "route": "TLV-ATH",
+          "days": 12
+        },
+        {
+          "price": 1057,
+          "airlines": [
+            "El Al"
+          ],
+          "depart": "2027-07-06",
+          "return": "2027-07-16",
+          "dep_time": "19:25",
+          "airport": "ATH",
+          "route": "TLV-ATH",
+          "days": 10
+        }
+      ]
+    }
+  }
+}
