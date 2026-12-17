@@ -5,7 +5,7 @@ import json, os, time, urllib.parse, urllib.request
 BASE = "https://data.xotelo.com/api"
 ADULTS_LIST = [2, 3]
 ROOMS = 1
-CURRENCY = "ILS"
+CURRENCY = "USD"
 TESTS = [
     {"name": "Tokyo Dome Hotel", "key": "g1066442-d307395", "chk_in": "2027-08-17", "chk_out": "2027-08-20"},
     {"name": "Shizutetsu Prezio Kyoto Shijo", "key": "g298564-d17675515", "chk_in": "2027-08-21", "chk_out": "2027-08-25"},
