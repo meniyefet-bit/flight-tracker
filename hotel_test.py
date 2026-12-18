@@ -1,61 +1,80 @@
-# בדיקת היתכנות: מחירי מלונות דרך Xotelo (מבוסס TripAdvisor), עם דגש על Booking.com
-# מפתחות המלונות (hotel_key) נלקחו מכתובות TripAdvisor של כל מלון
-import json, os, time, urllib.parse, urllib.request
+# בדיקת רגישות מחיר: לילה בודד, אורך שהייה ותזוזת תאריכים (Xotelo, Booking.com בלבד)
+import json, os, time, datetime as dt, urllib.parse, urllib.request
 
 BASE = "https://data.xotelo.com/api"
-ADULTS_LIST = [2, 3]
-ROOMS = 1
 CURRENCY = "USD"
-TESTS = [
-    {"name": "Tokyo Dome Hotel", "key": "g1066442-d307395", "chk_in": "2027-08-17", "chk_out": "2027-08-20"},
-    {"name": "Shizutetsu Prezio Kyoto Shijo", "key": "g298564-d17675515", "chk_in": "2027-08-21", "chk_out": "2027-08-25"},
-    {"name": "Shizutetsu Prezio Kyoto Karasumaoike", "key": "g298564-d16736952", "chk_in": "2027-08-21", "chk_out": "2027-08-25"},
+HOTELS = [
+    ("Tokyo Dome", "g1066442-d307395"),
+    ("Kyoto Shijo", "g298564-d17675515"),
+    ("Kyoto Karasumaoike", "g298564-d16736952"),
 ]
+ADULTS_LIST = [2, 3]
+FIRST = dt.date(2027, 8, 17)
+LAST_NIGHT = dt.date(2027, 8, 24)
 
-def get(path, **params):
-    url = f"{BASE}/{path}?" + urllib.parse.urlencode(params)
+def get(**params):
+    url = f"{BASE}/rates?" + urllib.parse.urlencode(params)
     for attempt in range(3):
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 hotel-feasibility-test"})
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 hotel-sensitivity-test"})
             with urllib.request.urlopen(req, timeout=60) as r:
                 return json.loads(r.read().decode())
         except Exception as e:
-            print(f"  ! {path} attempt {attempt+1}: {type(e).__name__}: {e}")
+            print(f"  ! attempt {attempt+1}: {type(e).__name__}: {e}")
             time.sleep(3)
     return None
 
+cache = {}
+def booking_rate(key, adults, d_in, nights):
+    ck = (key, adults, d_in, nights)
+    if ck in cache:
+        return cache[ck]
+    d_out = d_in + dt.timedelta(days=nights)
+    r = get(hotel_key=key, chk_in=d_in.isoformat(), chk_out=d_out.isoformat(),
+            currency=CURRENCY, adults=adults, rooms=1)
+    val = None
+    if r and not r.get("error") and r.get("result"):
+        for x in r["result"].get("rates", []):
+            if "booking" in (x.get("name") or "").lower():
+                val = x.get("rate")
+    cache[ck] = val
+    time.sleep(0.7)
+    return val
+
+def fmt(v):
+    return f"{v:>5}" if v is not None else "   --"
+
 def main():
-    summary = []
-    for t in TESTS:
-        print("=" * 60)
-        print(t["name"], t["key"], t["chk_in"], "->", t["chk_out"])
-        nights = round((time.mktime(time.strptime(t["chk_out"], "%Y-%m-%d")) - time.mktime(time.strptime(t["chk_in"], "%Y-%m-%d"))) / 86400)
+    lines = []
+    for name, key in HOTELS:
         for adults in ADULTS_LIST:
-            r = get("rates", hotel_key=t["key"], chk_in=t["chk_in"], chk_out=t["chk_out"],
-                    currency=CURRENCY, adults=adults, rooms=ROOMS)
-            print(f"  RATES adults={adults}")
-            if not r or r.get("error"):
-                print("    error:", json.dumps(r, ensure_ascii=False)[:400])
-                summary.append(f"{t['name']} | {adults} מבוגרים | אין תשובה")
-                continue
-            rates = r["result"].get("rates", [])
-            print("    top-level result keys:", [k for k in r["result"].keys()])
-            for x in rates:
-                print("    RAW:", json.dumps(x, ensure_ascii=False))
-            booking = [x for x in rates if "booking" in (x.get("name") or "").lower()]
-            if booking:
-                b = booking[0]
-                summary.append(f"{t['name']} | {adults} מבוגרים | Booking.com {b['rate']} ללילה (+מס {b.get('tax')}) | {nights} לילות ~{round(b['rate']*nights)}")
-            else:
-                summary.append(f"{t['name']} | {adults} מבוגרים | אין מחיר Booking.com ({len(rates)} אתרים אחרים)")
-            time.sleep(1)
+            print("=" * 60)
+            print(name, f"{adults} מבוגרים")
+            print("  מחיר לילה בודד (Booking, USD):")
+            d = FIRST
+            row = []
+            while d <= LAST_NIGHT:
+                v = booking_rate(key, adults, d, 1)
+                row.append((d, v))
+                print(f"    {d} ({d.strftime('%a')}): {fmt(v)}")
+                d += dt.timedelta(days=1)
+            lines.append(f"{name} {adults}p לילות: " + " ".join(f"{x.strftime('%d.%m')}{x.strftime('%a')[:2]}={v}" for x, v in row))
+            for start in (dt.date(2027, 8, 17), dt.date(2027, 8, 21)):
+                for shift in (-1, 0, 1):
+                    s = start + dt.timedelta(days=shift)
+                    out = []
+                    for n in (2, 3, 4):
+                        v = booking_rate(key, adults, s, n)
+                        out.append(fmt(v))
+                    print(f"  כניסה {s} ({s.strftime('%a')}): 2 לילות={out[0]} 3 לילות={out[1]} 4 לילות={out[2]} (מחיר ללילה)")
+                    lines.append(f"{name} {adults}p כניסה {s.strftime('%d.%m')}: 2ל={out[0].strip()} 3ל={out[1].strip()} 4ל={out[2].strip()}")
     print("=" * 60)
     print("SUMMARY")
-    for s in summary:
-        print(" ", s)
+    for l in lines:
+        print(" ", l)
     gh = os.environ.get("GITHUB_STEP_SUMMARY")
     if gh:
         with open(gh, "a", encoding="utf-8") as f:
-            f.write("### Hotel test\n" + "\n".join("- " + s for s in summary) + "\n")
+            f.write("### Hotel sensitivity\n" + "\n".join("- " + l for l in lines) + "\n")
 
 main()
