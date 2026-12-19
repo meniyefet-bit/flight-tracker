@@ -610,13 +610,21 @@ def detect_anomaly(name, rec, history, market, cfg, today):
     reasons = []
     drop_pct = cfg.get("anomaly_drop_pct", 30)
     ratio = cfg.get("anomaly_median_ratio", 0.6)
+    # The headline price is the cheapest of many date combinations, so it is naturally far below the
+    # day's median and can jump around between days. The relative rules (drop vs yesterday, share of the
+    # day's median) therefore only count when the price is also a new low versus the recent history.
+    recent = [h[name]["price"] for day, h in sorted(history.items())[-int(cfg.get("anomaly_lookback_days", 14)) - 1:]
+              if day < today and name in h and h[name].get("price")]
+    new_low = True
+    if len(recent) >= 3:
+        new_low = rec["price"] < min(recent) * cfg.get("anomaly_new_low_ratio", 0.97)
     prev_day, prev = previous_entry(history, name, today)
-    if prev and prev.get("price"):
+    if new_low and prev and prev.get("price"):
         drop = (prev["price"] - rec["price"]) / prev["price"] * 100
         if drop >= drop_pct:
             reasons.append(f"ירידה של {drop:.0f}% לעומת {fmt_day(prev_day)} ({fmt_price(prev['price'])})")
     m = market.get(name) or {}
-    if m.get("median") and m.get("n", 0) >= 20 and rec["price"] <= ratio * m["median"]:
+    if new_low and m.get("median") and m.get("n", 0) >= 20 and rec["price"] <= ratio * m["median"]:
         reasons.append(f"{rec['price'] / m['median'] * 100:.0f}% מהמחיר החציוני של הצעות היום ליעד ({fmt_price(m['median'])})")
     past = [h[name]["price"] for day, h in history.items() if day < today and name in h and h[name].get("price")]
     if len(past) >= 3:
