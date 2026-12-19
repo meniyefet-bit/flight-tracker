@@ -26,7 +26,11 @@ jobs:
       - name: Install dependencies
         run: pip install faster-flights typing_extensions
 
+      - name: Remember yesterday's report state (for the monitor)
+        run: cp pending.json /tmp/prev_pending.json 2>/dev/null || true
+
       - name: Run agent
+        id: agent
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
@@ -43,3 +47,12 @@ jobs:
             git pull --rebase
             git push
           fi
+
+      - name: Report to bots monitor
+        if: always()
+        continue-on-error: true
+        env:
+          MONITOR_URL: ${{ secrets.MONITOR_URL }}
+          MONITOR_TOKEN: ${{ secrets.MONITOR_TOKEN }}
+          STEP_OUTCOME: ${{ steps.agent.outcome }}
+        run: python monitor_report.py

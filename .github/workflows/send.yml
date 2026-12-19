@@ -41,3 +41,11 @@ jobs:
             git pull --rebase
             git push
           fi
+
+      - name: Report failure to bots monitor
+        if: failure()
+        continue-on-error: true
+        env:
+          MONITOR_URL: ${{ secrets.MONITOR_URL }}
+          MONITOR_TOKEN: ${{ secrets.MONITOR_TOKEN }}
+        run: python monitor_report.py send_failed
