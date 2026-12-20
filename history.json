@@ -1042,5 +1042,103 @@
         }
       ]
     }
+  },
+  "2026-12-20": {
+    "פראג": {
+      "price": 1608,
+      "airlines": [
+        "El Al"
+      ],
+      "airport": "PRG",
+      "depart": "2027-07-12",
+      "return": "2027-07-26",
+      "days": 14,
+      "stops": 0,
+      "layover_h": 0,
+      "url": "https://www.elal.com",
+      "dep_time": "17:55",
+      "route": "TLV-PRG",
+      "long": false,
+      "orig_price": 1608,
+      "same_airline": true,
+      "top": [
+        {
+          "price": 1608,
+          "airlines": [
+            "El Al"
+          ],
+          "depart": "2027-07-12",
+          "return": "2027-07-26",
+          "dep_time": "17:55",
+          "airport": "PRG",
+          "route": "TLV-PRG",
+          "days": 14
+        }
+      ]
+    },
+    "וינה": {
+      "price": 1471,
+      "airlines": [
+        "Austrian"
+      ],
+      "airport": "VIE",
+      "depart": "2027-07-09",
+      "return": "2027-07-22",
+      "days": 13,
+      "stops": 0,
+      "layover_h": 0,
+      "url": "https://www.austrian.com",
+      "dep_time": "18:40",
+      "route": "TLV-VIE",
+      "long": false,
+      "orig_price": 1471,
+      "same_airline": true,
+      "top": [
+        {
+          "price": 1471,
+          "airlines": [
+            "Austrian"
+          ],
+          "depart": "2027-07-09",
+          "return": "2027-07-22",
+          "dep_time": "18:40",
+          "airport": "VIE",
+          "route": "TLV-VIE",
+          "days": 13
+        }
+      ]
+    },
+    "אתונה": {
+      "price": 977,
+      "airlines": [
+        "El Al"
+      ],
+      "airport": "ATH",
+      "depart": "2027-07-15",
+      "return": "2027-07-28",
+      "days": 13,
+      "stops": 0,
+      "layover_h": 0,
+      "url": "https://www.elal.com",
+      "dep_time": "19:25",
+      "route": "TLV-ATH",
+      "long": false,
+      "orig_price": 977,
+      "same_airline": true,
+      "top": [
+        {
+          "price": 977,
+          "airlines": [
+            "El Al"
+          ],
+          "depart": "2027-07-15",
+          "return": "2027-07-28",
+          "dep_time": "19:25",
+          "airport": "ATH",
+          "route": "TLV-ATH",
+          "days": 13
+        }
+      ]
+    }
   }
 }
