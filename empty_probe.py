@@ -1,4 +1,4 @@
-import inspect, os, re, traceback
+import inspect, os, traceback
 import fast_flights as ff
 out = []
 def P(*a):
@@ -10,25 +10,40 @@ q = ff.create_query(
     trip="round-trip", seat="economy", passengers=ff.Passengers(adults=1, children=0),
     language="en-US", currency="ILS")
 
-html = ff.fetch_flights_html(q)
-P("len", len(html))
-for m in ["AF_initDataCallback", "ds:1", "ds:0", "₪", "PRG", "Prague", "data-price", "TLV"]:
-    P(" count", m, html.count(m))
+def show(res):
+    P("type:", type(res).__name__, "len:", len(res))
+    for a in dir(res):
+        if a.startswith("__"): continue
+        try: v = getattr(res, a)
+        except Exception: continue
+        if callable(v): continue
+        P("  ", a, "=", repr(v)[:300])
 
-for name in ("get_flights", "fetch_flights_html", "PlaywrightBrowserProvider", "BrowserProvider",
-             "capture_browser_artifacts", "SearchSession", "ResponseDiagnostics"):
-    obj = getattr(ff, name, None)
-    P("\n##", name)
-    try: P(inspect.signature(obj))
-    except Exception as e: P("sig?", type(e).__name__)
-    P((inspect.getdoc(obj) or "")[:500])
-
+P("## A: shopping path (same as the daily agent)")
 try:
-    P("\n## source PlaywrightBrowserProvider\n" + inspect.getsource(ff.PlaywrightBrowserProvider)[:2500])
+    show(ff.get_flights(q, shopping=ff.ShoppingOptions(ranking_mode="cheapest", result_sort="price")))
 except Exception:
-    P(traceback.format_exc()[-600:])
+    P(traceback.format_exc()[-800:])
+
+P("\n## B: integrations module")
 try:
-    P("\n## source get_flights\n" + inspect.getsource(ff.get_flights)[:1800])
+    P([n for n in dir(ff.integrations) if not n.startswith("_")])
+except Exception:
+    P(traceback.format_exc()[-400:])
+
+P("\n## C: Playwright integration")
+try:
+    cands = [n for n in dir(ff.integrations) if "laywright" in n]
+    P("candidates:", cands)
+    for n in cands:
+        cls = getattr(ff.integrations, n)
+        try: P(n, inspect.signature(cls))
+        except Exception: pass
+        try:
+            integ = cls()
+            show(ff.get_flights(q, integration=integ))
+        except Exception:
+            P(n, "failed:", traceback.format_exc()[-800:])
 except Exception:
     P(traceback.format_exc()[-600:])
 
