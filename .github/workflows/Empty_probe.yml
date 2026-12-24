@@ -9,7 +9,25 @@ jobs:
         with:
           python-version: "3.12"
       - run: |
-          pip install flights
-          fli flights TLV PRG 2027-07-06 --return 2027-07-14 --currency ILS --top-n 3 || true
-          echo "=== fli logs ==="
-          cat /home/runner/.fli/logs/*.log | head -60 || true
+          pip install playwright
+          playwright install --with-deps chromium
+          python - <<'PY'
+          from playwright.sync_api import sync_playwright
+          URL = "https://www.google.com/travel/flights/search?tfs=GhoSCjIwMjctMDctMDZqBRIDVExWcgUSA1BSRxoaEgoyMDI3LTA3LTE0agUSA1BSR3IFEgNUTFZCAQFIAZgBAQ==&hl=en-US&curr=ILS"
+          with sync_playwright() as p:
+              b = p.chromium.launch(headless=True)
+              ctx = b.new_context(locale="en-US", timezone_id="America/New_York",
+                                  viewport={"width": 1280, "height": 900})
+              page = ctx.new_page()
+              page.goto(URL, wait_until="domcontentloaded", timeout=60000)
+              page.wait_for_timeout(12000)
+              print("FINAL URL:", page.url)
+              print("TITLE:", page.title())
+              text = page.inner_text("body")
+              print("SHEKEL SIGNS:", text.count("₪"))
+              print("HAS UNSUPPORTED:", "unsupported" in page.url)
+              print("HAS VERIFYING:", "Verifying" in text or "sgsync" in page.url)
+              print("TEXT (first 1800 chars):")
+              print(text[:1800])
+              b.close()
+          PY
