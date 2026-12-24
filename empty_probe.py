@@ -1,17 +1,8 @@
-"""Why does Google Flights return nothing? Prints library versions, the exception traceback,
-and (if the library exposes it) what the raw Google page looks like."""
-import importlib.metadata as md, os, re, traceback
-from datetime import date
+import inspect, os, re, traceback
 import fast_flights as ff
-
 out = []
 def P(*a):
     s = " ".join(str(x) for x in a); print(s); out.append(s)
-
-for pkg in ("fast-flights", "faster-flights", "primp", "selectolax"):
-    try: P(pkg, md.version(pkg))
-    except Exception: pass
-P("exports:", [n for n in dir(ff) if not n.startswith("_")])
 
 q = ff.create_query(
     flights=[ff.FlightQuery(date="2027-07-06", from_airport="TLV", to_airport="PRG"),
@@ -19,38 +10,27 @@ q = ff.create_query(
     trip="round-trip", seat="economy", passengers=ff.Passengers(adults=1, children=0),
     language="en-US", currency="ILS")
 
-P("\n--- get_flights ---")
-try:
-    res = list(ff.get_flights(q) or [])
-    P("results:", len(res))
-except Exception:
-    P(traceback.format_exc()[-1500:])
+html = ff.fetch_flights_html(q)
+P("len", len(html))
+for m in ["AF_initDataCallback", "ds:1", "ds:0", "₪", "PRG", "Prague", "data-price", "TLV"]:
+    P(" count", m, html.count(m))
 
-P("\n--- raw page ---")
-fetch = getattr(ff, "fetch_flights_html", None)
-if fetch is None:
-    try:
-        import fast_flights.core as core
-        fetch = getattr(core, "fetch_flights_html", None)
-    except Exception:
-        pass
-P("fetch fn:", fetch)
-if fetch:
-    try:
-        html = fetch(q)
-        P("type/len:", type(html).__name__, len(html))
-        t = re.search(r"<title>(.*?)</title>", html, re.S)
-        P("title:", t.group(1).strip() if t else None)
-        low = html.lower()
-        for m in ("consent", "unusual traffic", "captcha", "before you continue", "/sorry/", "enablejs", "noscript", "flights"):
-            P(f"  contains '{m}':", m in low)
-        P("first 400 chars:", re.sub(r"\s+", " ", html[:400]))
-    except Exception:
-        P(traceback.format_exc()[-1500:])
+for name in ("get_flights", "fetch_flights_html", "PlaywrightBrowserProvider", "BrowserProvider",
+             "capture_browser_artifacts", "SearchSession", "ResponseDiagnostics"):
+    obj = getattr(ff, name, None)
+    P("\n##", name)
+    try: P(inspect.signature(obj))
+    except Exception as e: P("sig?", type(e).__name__)
+    P((inspect.getdoc(obj) or "")[:500])
+
 try:
-    P("url:", q.url())
-except Exception as e:
-    P("no url():", type(e).__name__)
+    P("\n## source PlaywrightBrowserProvider\n" + inspect.getsource(ff.PlaywrightBrowserProvider)[:2500])
+except Exception:
+    P(traceback.format_exc()[-600:])
+try:
+    P("\n## source get_flights\n" + inspect.getsource(ff.get_flights)[:1800])
+except Exception:
+    P(traceback.format_exc()[-600:])
 
 sf = os.environ.get("GITHUB_STEP_SUMMARY")
 if sf:
