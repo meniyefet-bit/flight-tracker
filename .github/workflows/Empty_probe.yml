@@ -1,33 +1,47 @@
 name: Empty probe
 on: workflow_dispatch
 jobs:
-  probe:
+  fli-os:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - shell: bash
+        run: |
+          pip install flights
+          echo "=== OS: ${{ matrix.os }} ==="
+          fli flights TLV PRG 2027-07-06 --return 2027-07-14 --currency ILS --top-n 2 | head -25 || true
+
+  chrome-headed:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - run: |
           pip install playwright
-          playwright install --with-deps chromium
-          python - <<'PY'
+          playwright install --with-deps chrome
+          sudo apt-get install -y xvfb
+          cat > c.py <<'PY'
           from playwright.sync_api import sync_playwright
           URL = "https://www.google.com/travel/flights/search?tfs=GhoSCjIwMjctMDctMDZqBRIDVExWcgUSA1BSRxoaEgoyMDI3LTA3LTE0agUSA1BSR3IFEgNUTFZCAQFIAZgBAQ==&hl=en-US&curr=ILS"
           with sync_playwright() as p:
-              b = p.chromium.launch(headless=True)
-              ctx = b.new_context(locale="en-US", timezone_id="America/New_York",
-                                  viewport={"width": 1280, "height": 900})
+              b = p.chromium.launch(channel="chrome", headless=False,
+                                    args=["--disable-blink-features=AutomationControlled"])
+              ctx = b.new_context(locale="en-US", viewport={"width": 1366, "height": 900})
               page = ctx.new_page()
               page.goto(URL, wait_until="domcontentloaded", timeout=60000)
-              page.wait_for_timeout(12000)
-              print("FINAL URL:", page.url)
-              print("TITLE:", page.title())
+              page.wait_for_timeout(15000)
               text = page.inner_text("body")
               print("SHEKEL SIGNS:", text.count("₪"))
-              print("HAS UNSUPPORTED:", "unsupported" in page.url)
-              print("HAS VERIFYING:", "Verifying" in text or "sgsync" in page.url)
-              print("TEXT (first 1800 chars):")
-              print(text[:1800])
+              print(text[:1500])
               b.close()
           PY
+          xvfb-run -a python c.py
