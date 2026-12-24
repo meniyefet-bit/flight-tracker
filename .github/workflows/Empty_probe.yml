@@ -10,11 +10,6 @@ jobs:
           python-version: "3.12"
       - run: |
           pip install flights
-          pip show flights | head -3
-          fli flights --help | head -40
-          echo "=== PRG round trip ==="
           fli flights TLV PRG 2027-07-06 --return 2027-07-14 --currency ILS --top-n 3 || true
-          echo "=== ATH round trip, El Al ==="
-          fli flights TLV ATH 2027-07-06 --return 2027-07-20 --currency ILS --airlines LY --top-n 3 || true
-          echo "=== NRT one stop ==="
-          fli flights TLV NRT 2027-07-06 --return 2027-07-18 --currency ILS --stops ONE_STOP --top-n 3 || true
+          echo "=== fli logs ==="
+          cat /home/runner/.fli/logs/*.log | head -60 || true
