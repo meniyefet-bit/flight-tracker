@@ -11,4 +11,5 @@ jobs:
           python-version: "3.12"
       - run: |
           pip install faster-flights typing_extensions playwright
+          playwright install --with-deps chromium
           python empty_probe.py
