@@ -3,20 +3,12 @@ on: workflow_dispatch
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: faster-flights (same as the daily agent)
-        continue-on-error: true
-        run: |
-          pip install faster-flights typing_extensions
-          python empty_probe.py
-      - name: fast-flights
-        continue-on-error: true
-        run: |
-          pip uninstall -y faster-flights fast-flights
-          pip install fast-flights typing_extensions
+      - run: |
+          pip install faster-flights typing_extensions playwright
           python empty_probe.py
